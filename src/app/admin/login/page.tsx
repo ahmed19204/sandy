@@ -41,6 +41,7 @@ export default function LoginPage() {
               email: user.email || `anonymous-${user.uid}@example.com`,
               displayName: user.displayName || 'Admin',
               role: 'admin',
+              totalPoints: 0,
             };
             setDoc(userDocRef, newUserProfile).catch((e) => {
               const permissionError = new FirestorePermissionError({

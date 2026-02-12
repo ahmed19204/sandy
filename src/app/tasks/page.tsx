@@ -15,12 +15,12 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { mockUser } from '@/lib/mock-data';
-import type { Task } from '@/lib/types';
+import type { Task, User } from '@/lib/types';
 import { CrownIcon, SparkleIcon } from '@/components/icons';
 import {
   useAuth,
   useCollection,
+  useDoc,
   useFirestore,
   useMemoFirebase,
   useUser,
@@ -29,6 +29,7 @@ import {
   FirestorePermissionError,
 } from '@/firebase';
 import { collection, doc, getDoc, setDoc } from 'firebase/firestore';
+import { placeholderImages } from '@/lib/placeholder-images';
 
 const pointsNeededForNextLevel = 200;
 
@@ -36,6 +37,12 @@ export default function TasksPage() {
   const firestore = useFirestore();
   const auth = useAuth();
   const { user, isUserLoading } = useUser();
+
+  const userProfileRef = useMemoFirebase(() => {
+    if (!user) return null;
+    return doc(firestore, 'users', user.uid);
+  }, [firestore, user]);
+  const { data: userProfile, isLoading: isUserProfileLoading } = useDoc<User>(userProfileRef);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -49,11 +56,14 @@ export default function TasksPage() {
       getDoc(userDocRef)
         .then((docSnap) => {
           if (!docSnap.exists()) {
+            const sandyAvatar = placeholderImages.find(img => img.id === 'sandy-avatar');
             const newUserProfile = {
               id: user.uid,
               email: user.email || `sandy-${user.uid}@example.com`,
               displayName: 'Sandy',
               role: 'child',
+              totalPoints: 0,
+              avatarUrl: sandyAvatar?.imageUrl || '',
             };
             setDoc(userDocRef, newUserProfile).catch((e) => {
               const permissionError = new FirestorePermissionError({
@@ -79,14 +89,16 @@ export default function TasksPage() {
     if (!user) return null;
     return collection(firestore, 'tasks');
   }, [firestore, user]);
-  const { data: tasks, isLoading } = useCollection<Task>(tasksCollection);
+  const { data: tasks, isLoading: areTasksLoading } = useCollection<Task>(tasksCollection);
 
   const dailyTasks = tasks?.filter((task) => task.type === 'daily' && task.isActive) || [];
   const weeklyTasks =
     tasks?.filter((task) => task.type === 'weekly' && task.isActive) || [];
-  const progress = (mockUser.totalPoints / pointsNeededForNextLevel) * 100;
+  
+  const currentPoints = userProfile?.totalPoints ?? 0;
+  const progress = (currentPoints / pointsNeededForNextLevel) * 100;
 
-  if (isUserLoading || !user) {
+  if (isUserLoading || isUserProfileLoading || !userProfile) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-secondary">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
@@ -112,11 +124,11 @@ export default function TasksPage() {
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2 font-bold text-primary">
             <SparkleIcon className="h-6 w-6 text-yellow-400" />
-            <span>{mockUser.totalPoints} Points</span>
+            <span>{currentPoints} Points</span>
           </div>
           <Avatar className="h-12 w-12 border-2 border-primary">
-            <AvatarImage src={mockUser.avatarUrl} alt="Sandy" />
-            <AvatarFallback>S</AvatarFallback>
+            <AvatarImage src={userProfile.avatarUrl} alt={userProfile.displayName} />
+            <AvatarFallback>{userProfile.displayName.charAt(0)}</AvatarFallback>
           </Avatar>
         </div>
       </header>
@@ -124,7 +136,7 @@ export default function TasksPage() {
       <main className="container mx-auto flex-grow px-4 py-8 sm:px-6 lg:px-8">
         <div className="mb-8 text-center">
           <h1 className="text-4xl font-extrabold tracking-tight text-foreground md:text-5xl">
-            Hi, <span className="text-primary">{mockUser.name}</span>!
+            Hi, <span className="text-primary">{userProfile.displayName}</span>!
           </h1>
           <p className="mt-2 text-lg text-muted-foreground">
             Let's get some tasks done and earn rewards!
@@ -135,7 +147,7 @@ export default function TasksPage() {
           <CardHeader>
             <CardTitle className="text-xl">Your Progress</CardTitle>
             <CardDescription>
-              You are {pointsNeededForNextLevel - mockUser.totalPoints} points
+              You are {pointsNeededForNextLevel - currentPoints} points
               away from your next reward!
             </CardDescription>
           </CardHeader>
@@ -143,7 +155,7 @@ export default function TasksPage() {
             <Progress value={progress} className="h-4 w-full" />
             <div className="flex items-center justify-between">
               <p className="mt-2 text-left text-sm text-muted-foreground">
-                {mockUser.totalPoints} / {pointsNeededForNextLevel} points
+                {currentPoints} / {pointsNeededForNextLevel} points
               </p>
               <CrownIcon className="h-8 w-8 text-yellow-400" />
             </div>
@@ -157,8 +169,8 @@ export default function TasksPage() {
               <CardDescription>Tasks to complete every day.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {isLoading && <p>Loading daily tasks...</p>}
-              {!isLoading &&
+              {areTasksLoading && <p>Loading daily tasks...</p>}
+              {!areTasksLoading &&
                 dailyTasks.map((task) => (
                   <TaskItem key={task.id} task={task} />
                 ))}
@@ -170,8 +182,8 @@ export default function TasksPage() {
               <CardDescription>Bigger tasks for the week.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {isLoading && <p>Loading weekly tasks...</p>}
-              {!isLoading &&
+              {areTasksLoading && <p>Loading weekly tasks...</p>}
+              {!areTasksLoading &&
                 weeklyTasks.map((task) => (
                   <TaskItem key={task.id} task={task} />
                 ))}

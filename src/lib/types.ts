@@ -18,9 +18,10 @@ export type DailyTask = {
 
 export type User = {
   id: string;
-  name: string;
+  displayName: string;
   role: 'admin' | 'child';
   totalPoints: number;
+  avatarUrl?: string;
 };
 
 export type PointsHistory = {

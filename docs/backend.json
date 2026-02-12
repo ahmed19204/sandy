@@ -23,9 +23,18 @@
           "type": "string",
           "description": "The role of the user, e.g., 'admin' or 'child'.",
           "enum": ["admin", "child"]
+        },
+        "totalPoints": {
+          "type": "number",
+          "description": "The total points accumulated by the user."
+        },
+        "avatarUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL to the user's avatar image."
         }
       },
-      "required": ["id", "email", "role"]
+      "required": ["id", "email", "role", "displayName"]
     },
     "Task": {
       "$schema": "http://json-schema.org/draft-07/schema#",
