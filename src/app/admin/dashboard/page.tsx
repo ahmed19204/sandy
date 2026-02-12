@@ -64,7 +64,7 @@ import {
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
-import { useAuth, useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import { useAuth, useCollection, useDoc, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 
@@ -86,14 +86,23 @@ export default function DashboardPage() {
     const { user, isUserLoading } = useUser();
     const router = useRouter();
 
+    const userProfileRef = useMemoFirebase(() => {
+        if (!user) return null;
+        return doc(firestore, 'users', user.uid);
+    }, [firestore, user]);
+
+    const { data: userProfile, isLoading: isUserProfileLoading } = useDoc<{ role: 'admin' | 'child' }>(userProfileRef);
+
     const tasksCollection = useMemoFirebase(() => {
       if (!user) return null; // Don't query if user is not authenticated
       return collection(firestore, 'tasks');
     }, [firestore, user]);
-    const { data: tasks, isLoading } = useCollection<Task>(tasksCollection);
+    const { data: tasks, isLoading: areTasksLoading } = useCollection<Task>(tasksCollection);
     
     const [dialogTask, setDialogTask] = useState<Task | 'new' | null>(null);
     const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
+
+    const isAdmin = userProfile?.role === 'admin';
 
     const form = useForm<TaskFormData>({
         resolver: zodResolver(taskFormSchema),
@@ -128,7 +137,7 @@ export default function DashboardPage() {
 
 
     const handleFormSubmit = (data: TaskFormData) => {
-        if (!tasksCollection) return;
+        if (!tasksCollection || !isAdmin) return;
         if (dialogTask && dialogTask !== 'new') {
             // Editing existing task
             const taskRef = doc(firestore, 'tasks', dialogTask.id);
@@ -149,7 +158,7 @@ export default function DashboardPage() {
     };
 
     const handleDeleteConfirm = () => {
-        if (taskToDelete) {
+        if (taskToDelete && isAdmin) {
             const taskRef = doc(firestore, 'tasks', taskToDelete.id);
             deleteDocumentNonBlocking(taskRef);
             toast({ title: 'Task Deleted', description: `"${taskToDelete.title}" has been deleted.`, variant: 'destructive' });
@@ -158,6 +167,7 @@ export default function DashboardPage() {
     };
     
     const handleToggleActive = (taskId: string, active: boolean) => {
+        if (!isAdmin) return;
         const taskRef = doc(firestore, 'tasks', taskId);
         updateDocumentNonBlocking(taskRef, { isActive: active });
         const task = tasks?.find(t => t.id === taskId);
@@ -170,7 +180,7 @@ export default function DashboardPage() {
       await auth.signOut();
     }
     
-  if (isUserLoading || !user) {
+  if (isUserLoading || isUserProfileLoading || !user) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-secondary">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
@@ -188,9 +198,14 @@ export default function DashboardPage() {
             <CardDescription>
               Welcome, Mom! Manage tasks and rewards from here.
             </CardDescription>
+            {!isAdmin && !isUserProfileLoading && (
+                <p className="text-sm text-destructive pt-2">
+                    You do not have permission to manage tasks. Please contact support if you believe this is an error.
+                </p>
+            )}
           </div>
           <div className="flex items-center gap-2">
-             <Button onClick={() => setDialogTask('new')}>
+             <Button onClick={() => setDialogTask('new')} disabled={!isAdmin}>
                 <PlusCircle className="mr-2 h-4 w-4" />
                 Add New Task
              </Button>
@@ -211,8 +226,8 @@ export default function DashboardPage() {
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {isLoading && <TableRow><TableCell colSpan={5} className="text-center">Loading tasks...</TableCell></TableRow>}
-                    {!isLoading && tasks?.map(task => (
+                    {areTasksLoading && <TableRow><TableCell colSpan={5} className="text-center">Loading tasks...</TableCell></TableRow>}
+                    {!areTasksLoading && tasks?.map(task => (
                         <TableRow key={task.id}>
                             <TableCell className="font-medium">{task.title}</TableCell>
                             <TableCell>
@@ -226,14 +241,15 @@ export default function DashboardPage() {
                                     checked={task.isActive} 
                                     onCheckedChange={(checked) => handleToggleActive(task.id, checked)}
                                     id={`active-switch-${task.id}`} 
-                                    aria-label="Toggle task status" 
+                                    aria-label="Toggle task status"
+                                    disabled={!isAdmin} 
                                 />
                             </TableCell>
                             <TableCell className="text-right">
-                                <Button variant="ghost" size="icon" aria-label="Edit task" onClick={() => setDialogTask(task)}>
+                                <Button variant="ghost" size="icon" aria-label="Edit task" onClick={() => setDialogTask(task)} disabled={!isAdmin}>
                                     <Pencil className="h-4 w-4" />
                                 </Button>
-                                <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" aria-label="Delete task" onClick={() => setTaskToDelete(task)}>
+                                <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" aria-label="Delete task" onClick={() => setTaskToDelete(task)} disabled={!isAdmin}>
                                     <Trash2 className="h-4 w-4" />
                                 </Button>
                             </TableCell>
@@ -332,7 +348,7 @@ export default function DashboardPage() {
                     />
                     <DialogFooter>
                         <Button type="button" variant="ghost" onClick={() => setDialogTask(null)}>Cancel</Button>
-                        <Button type="submit">Save Changes</Button>
+                        <Button type="submit" disabled={!isAdmin}>Save Changes</Button>
                     </DialogFooter>
                 </form>
             </Form>
