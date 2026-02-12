@@ -1,1 +1,5 @@
-// Flows will be imported for their side effects in this file.
+import { config } from 'dotenv';
+config();
+
+import '@/ai/flows/generate-encouraging-message.ts';
+import '@/ai/flows/adapt-mini-game-difficulty.ts';

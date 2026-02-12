@@ -1,3 +1,22 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "landing-hero",
+      "description": "A magical castle in a pink sky",
+      "imageUrl": "https://images.unsplash.com/photo-1647884756876-9b230e2f75a9?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw4fHxjYXN0bGUlMjBwcmluY2Vzc3xlbnwwfHx8fDE3NzA5MTQ4NjF8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "castle princess"
+    },
+    {
+      "id": "sandy-avatar",
+      "description": "A cartoon avatar of a smiling girl",
+      "imageUrl": "https://images.unsplash.com/photo-1532059196142-bd2a6bbbaa55?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxfHxnaXJsJTIwY2FydG9vbnxlbnwwfHx8fDE3NzA5MTQ4NjJ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "girl cartoon"
+    },
+    {
+      "id": "coin-icon",
+      "description": "A shiny gold coin",
+      "imageUrl": "https://images.unsplash.com/photo-1623743587733-469438d17975?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw5fHxnb2xkJTIwY29pbnxlbnwwfHx8fDE3NzA4ODcwNTF8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "gold coin"
+    }
+  ]
 }
