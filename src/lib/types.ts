@@ -8,17 +8,18 @@ export type Task = {
   isActive: boolean;
 };
 
-export type DailyTask = {
+export type ChildTask = {
   id: string;
   taskId: string;
+  childId: string;
   date: string; // YYYY-MM-DD
-  status: 'pending' | 'completed' | 'approved' | 'rejected';
-  task: Task;
+  status: 'completed';
 };
 
 export type User = {
   id: string;
   displayName: string;
+  email: string;
   role: 'admin' | 'child';
   totalPoints: number;
   avatarUrl?: string;
@@ -31,12 +32,4 @@ export type PointsHistory = {
   reason: string;
   date: string; // ISO 8601
   taskId?: string;
-};
-
-export type GameStats = {
-  totalTasksCompleted: number;
-  totalTasksFailed: number;
-  averageMiniGameScore: number;
-  lastMiniGameOutcome: 'win' | 'loss';
-  currentDifficulty: 'easy' | 'medium' | 'hard';
 };

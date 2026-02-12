@@ -73,6 +73,69 @@
         }
       },
       "required": ["id", "title", "points", "type", "isActive"]
+    },
+    "ChildTask": {
+      "title": "Child Task",
+      "description": "Represents an instance of a task assigned to a child, tracking its completion status for a specific day.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the child task entry."
+        },
+        "childId": {
+          "type": "string",
+          "description": "The ID of the child user to whom this task is assigned."
+        },
+        "taskId": {
+          "type": "string",
+          "description": "Reference to the global Task entity."
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "description": "The date the task was completed (YYYY-MM-DD)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed"],
+          "description": "The completion status of the task."
+        }
+      },
+      "required": ["childId", "taskId", "date", "status"]
+    },
+    "PointsHistory": {
+      "title": "Points History",
+      "description": "An immutable record of a point transaction for a user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the points history entry."
+        },
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user whose points are being changed."
+        },
+        "changeAmount": {
+          "type": "number",
+          "description": "The number of points added or subtracted."
+        },
+        "reason": {
+          "type": "string",
+          "description": "A brief description of why the points were changed."
+        },
+        "date": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The ISO 8601 timestamp of when the transaction occurred."
+        },
+        "taskId": {
+          "type": "string",
+          "description": "Optional: The ID of the task associated with this point change."
+        }
+      },
+      "required": ["userId", "changeAmount", "reason", "date"]
     }
   },
   "auth": {
@@ -94,6 +157,22 @@
           "entityName": "Task",
           "schema": { "$ref": "#/entities/Task" },
           "description": "Stores all available tasks that can be assigned."
+        }
+      },
+      {
+        "path": "/users/{childId}/childTasks/{childTaskId}",
+        "definition": {
+          "entityName": "ChildTask",
+          "schema": { "$ref": "#/entities/ChildTask" },
+          "description": "Stores instances of tasks assigned to a child, tracking daily completion."
+        }
+      },
+      {
+        "path": "/users/{userId}/pointsHistory/{pointsHistoryId}",
+        "definition": {
+          "entityName": "PointsHistory",
+          "schema": { "$ref": "#/entities/PointsHistory" },
+          "description": "An immutable log of point transactions for a user."
         }
       }
     ]

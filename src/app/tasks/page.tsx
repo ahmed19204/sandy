@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, CheckCircle, Circle, Loader2 } from 'lucide-react';
+import { format } from 'date-fns';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -15,7 +16,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import type { Task, User } from '@/lib/types';
+import type { Task, User, ChildTask } from '@/lib/types';
 import { CrownIcon, SparkleIcon } from '@/components/icons';
 import {
   useAuth,
@@ -27,9 +28,13 @@ import {
   initiateAnonymousSignIn,
   errorEmitter,
   FirestorePermissionError,
+  updateDocumentNonBlocking,
+  addDocumentNonBlocking,
+  deleteDocumentNonBlocking,
 } from '@/firebase';
-import { collection, doc, getDoc, setDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, setDoc, query, where } from 'firebase/firestore';
 import { placeholderImages } from '@/lib/placeholder-images';
+import { useToast } from '@/hooks/use-toast';
 
 const pointsNeededForNextLevel = 200;
 
@@ -37,6 +42,7 @@ export default function TasksPage() {
   const firestore = useFirestore();
   const auth = useAuth();
   const { user, isUserLoading } = useUser();
+  const { toast } = useToast();
 
   const userProfileRef = useMemoFirebase(() => {
     if (!user) return null;
@@ -49,7 +55,7 @@ export default function TasksPage() {
       initiateAnonymousSignIn(auth);
     }
   }, [isUserLoading, user, auth]);
-  
+
   useEffect(() => {
     if (user && firestore) {
       const userDocRef = doc(firestore, 'users', user.uid);
@@ -91,6 +97,75 @@ export default function TasksPage() {
   }, [firestore, user]);
   const { data: tasks, isLoading: areTasksLoading } = useCollection<Task>(tasksCollection);
 
+  const today = format(new Date(), 'yyyy-MM-dd');
+
+  const childTasksQuery = useMemoFirebase(() => {
+    if (!user) return null;
+    return query(
+      collection(firestore, 'users', user.uid, 'childTasks'),
+      where('date', '==', today)
+    );
+  }, [firestore, user, today]);
+
+  const { data: todaysChildTasks, isLoading: areTodaysChildTasksLoading } = useCollection<ChildTask>(childTasksQuery);
+
+  const handleToggleCompletion = (task: Task, isCompleted: boolean) => {
+    if (!userProfile || !firestore || !todaysChildTasks) return;
+    
+    const userRef = doc(firestore, 'users', userProfile.id);
+    const pointsHistoryRef = collection(firestore, 'users', userProfile.id, 'pointsHistory');
+    const childTasksCollectionRef = collection(firestore, 'users', userProfile.id, 'childTasks');
+
+    if (isCompleted) {
+        // Task is being marked as complete
+        const newChildTask = {
+            taskId: task.id,
+            childId: userProfile.id,
+            date: today,
+            status: 'completed' as const,
+        };
+        addDocumentNonBlocking(childTasksCollectionRef, newChildTask);
+
+        const newTotalPoints = (userProfile.totalPoints || 0) + task.points;
+        updateDocumentNonBlocking(userRef, { totalPoints: newTotalPoints });
+
+        const historyEntry = {
+            userId: userProfile.id,
+            changeAmount: task.points,
+            reason: `Completed: ${task.title}`,
+            date: new Date().toISOString(),
+            taskId: task.id,
+        };
+        addDocumentNonBlocking(pointsHistoryRef, historyEntry);
+
+        toast({
+            title: 'Great job!',
+            description: `You've earned ${task.points} points for completing "${task.title}".`,
+        });
+
+    } else {
+        // Task is being marked as incomplete
+        const childTaskToDelete = todaysChildTasks.find(ct => ct.taskId === task.id);
+
+        if (childTaskToDelete) {
+            const childTaskRef = doc(firestore, 'users', userProfile.id, 'childTasks', childTaskToDelete.id);
+            deleteDocumentNonBlocking(childTaskRef);
+
+            const newTotalPoints = (userProfile.totalPoints || 0) - task.points;
+            updateDocumentNonBlocking(userRef, { totalPoints: Math.max(0, newTotalPoints) });
+
+            const historyEntry = {
+                userId: userProfile.id,
+                changeAmount: -task.points,
+                reason: `Reversed: ${task.title}`,
+                date: new Date().toISOString(),
+                taskId: task.id,
+            };
+            addDocumentNonBlocking(pointsHistoryRef, historyEntry);
+        }
+    }
+  };
+
   const dailyTasks = tasks?.filter((task) => task.type === 'daily' && task.isActive) || [];
   const weeklyTasks =
     tasks?.filter((task) => task.type === 'weekly' && task.isActive) || [];
@@ -98,7 +173,9 @@ export default function TasksPage() {
   const currentPoints = userProfile?.totalPoints ?? 0;
   const progress = (currentPoints / pointsNeededForNextLevel) * 100;
 
-  if (isUserLoading || isUserProfileLoading || !userProfile) {
+  const isLoading = isUserLoading || isUserProfileLoading || areTasksLoading || areTodaysChildTasksLoading;
+
+  if (isLoading || !userProfile) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-secondary">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
@@ -169,11 +246,12 @@ export default function TasksPage() {
               <CardDescription>Tasks to complete every day.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {areTasksLoading && <p>Loading daily tasks...</p>}
-              {!areTasksLoading &&
-                dailyTasks.map((task) => (
-                  <TaskItem key={task.id} task={task} />
-                ))}
+              {isLoading && <p>Loading daily tasks...</p>}
+              {!isLoading &&
+                dailyTasks.map((task) => {
+                  const isCompleted = todaysChildTasks?.some(ct => ct.taskId === task.id) ?? false;
+                  return <TaskItem key={task.id} task={task} isCompleted={isCompleted} onToggleCompletion={handleToggleCompletion} />;
+                })}
             </CardContent>
           </Card>
           <Card className="shadow-lg">
@@ -182,11 +260,12 @@ export default function TasksPage() {
               <CardDescription>Bigger tasks for the week.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {areTasksLoading && <p>Loading weekly tasks...</p>}
-              {!areTasksLoading &&
-                weeklyTasks.map((task) => (
-                  <TaskItem key={task.id} task={task} />
-                ))}
+              {isLoading && <p>Loading weekly tasks...</p>}
+              {!isLoading &&
+                weeklyTasks.map((task) => {
+                    const isCompleted = todaysChildTasks?.some(ct => ct.taskId === task.id) ?? false;
+                    return <TaskItem key={task.id} task={task} isCompleted={isCompleted} onToggleCompletion={handleToggleCompletion} />;
+                })}
             </CardContent>
           </Card>
         </div>
@@ -195,17 +274,16 @@ export default function TasksPage() {
   );
 }
 
-function TaskItem({ task }: { task: Task }) {
-  const [isCompleted, setIsCompleted] = useState(false);
+function TaskItem({ task, isCompleted, onToggleCompletion }: { task: Task; isCompleted: boolean; onToggleCompletion: (task: Task, isCompleted: boolean) => void; }) {
 
-  const toggleCompletion = () => {
-    setIsCompleted(!isCompleted);
+  const handleToggle = () => {
+    onToggleCompletion(task, !isCompleted);
   };
 
   return (
     <div className="flex items-center justify-between rounded-lg border-2 border-transparent bg-background p-4 transition-all duration-300 hover:border-primary">
       <div className="flex items-center gap-4">
-        <button onClick={toggleCompletion} suppressHydrationWarning>
+        <button onClick={handleToggle} suppressHydrationWarning>
           {isCompleted ? (
             <CheckCircle className="h-8 w-8 text-green-500" />
           ) : (
