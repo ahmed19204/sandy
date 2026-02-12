@@ -50,18 +50,12 @@ service cloud.firestore {
     }
     
     /**
-     * Retrieves the role of a given user from their profile document.
-     * Caches the result per request for efficiency.
-     */
-    function getUserRole(userId) {
-      return get(/databases/$(database)/documents/users/$(userId)).data.role;
-    }
-
-    /**
      * Checks if the currently authenticated user has the 'admin' role.
+     * This function safely checks the user's role, returning false if the
+     * user document or role does not exist, preventing null reference errors.
      */
     function isAdmin() {
-      return isSignedIn() && getUserRole(request.auth.uid) == 'admin';
+      return isSignedIn() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'admin';
     }
 
     // --------------------------------
