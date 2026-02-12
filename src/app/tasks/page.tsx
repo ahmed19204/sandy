@@ -111,7 +111,7 @@ function TaskItem({ task }: { task: Task }) {
     return (
         <div className="flex items-center justify-between p-4 rounded-lg bg-background border-2 border-transparent hover:border-primary transition-all duration-300">
             <div className="flex items-center gap-4">
-                <button onClick={toggleCompletion}>
+                <button onClick={toggleCompletion} suppressHydrationWarning>
                     {isCompleted ? <CheckCircle className="w-8 h-8 text-green-500" /> : <Circle className="w-8 h-8 text-muted-foreground/50" />}
                 </button>
                 <div>
