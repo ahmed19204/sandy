@@ -1,0 +1,139 @@
+/**
+ * # Core Philosophy
+ * This ruleset implements a strict Role-Based Access Control (RBAC) model combined with user ownership.
+ * There are two primary roles defined in the '/users/{userId}' documents: 'admin' and 'child'.
+ * - Admins have broad read and write access across the database for management purposes.
+ * - Children have restricted access, generally limited to reading and modifying only their own data.
+ * - Unauthenticated users are denied all access.
+ *
+ * # Data Structure
+ * The data is organized hierarchically to leverage Firestore's path-based security.
+ * - `/users/{userId}`: Stores core user profiles and roles.
+ * - `/tasks/{taskId}`: A top-level collection for global task templates managed by admins.
+ * - `/users/{userId}/childTasks/{childTaskEntryId}`: A user-owned subcollection tracking task instances.
+ * - `/users/{userId}/pointsHistory/{pointsHistoryId}`: A user-owned subcollection for immutable point transaction logs.
+ * Nesting user-specific data ensures that security rules can use the path's `{userId}` wildcard for efficient and secure ownership checks.
+ *
+ * # Key Security Decisions
+ * - **Default Deny**: All paths are closed by default. Access must be explicitly granted.
+ * - **Admin Supremacy**: Users with the 'admin' role can read and write most data, bypassing standard ownership checks.
+ * - **Strict Ownership**: Non-admin users can only access documents and subcollections under their own user ID path (`/users/{request.auth.uid}/...`).
+ * - **No User Listing**: Listing all users in the `/users` collection is prohibited for non-admins to protect user privacy.
+ * - **Immutable History**: The `pointsHistory` subcollection is treated as a log. It can be created (by admins) and read (by the owner), but not updated or deleted by clients to maintain data integrity.
+ *
+ * # Denormalization for Authorization
+ * To ensure performant and simple rules, this ruleset relies on denormalized data:
+ * - A user's role is stored directly on their `/users/{userId}` document. Rules fetch this role using a single `get()` call to authorize actions.
+ * - Subcollection documents like `ChildTaskEntry` and `PointsHistory` contain a denormalized `childId` or `userId` field, respectively. This allows rules to validate that the document's content is consistent with its path, preventing data from being created in the wrong user's data tree.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --------------------------------
+    // Helper Functions
+    // --------------------------------
+
+    /**
+     * Checks if a user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the currently authenticated user's UID matches the provided userId.
+     * This is the primary mechanism for verifying data ownership.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    
+    /**
+     * Retrieves the role of a given user from their profile document.
+     * Caches the result per request for efficiency.
+     */
+    function getUserRole(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data.role;
+    }
+
+    /**
+     * Checks if the currently authenticated user has the 'admin' role.
+     */
+    function isAdmin() {
+      return isSignedIn() && getUserRole(request.auth.uid) == 'admin';
+    }
+
+    // --------------------------------
+    // Collection Rules
+    // --------------------------------
+
+    /**
+     * @description
+     *   Manages user profiles. Users can create and manage their own profile.
+     *   Admins have full read/write access to all user profiles.
+     * @path `/users/{userId}`
+     * @allow (create) An authenticated user creating their own profile document. `auth.uid == userId`.
+     * @deny (list) A non-admin user trying to list all user profiles.
+     * @principle Enforces self-management for users and full control for administrators.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if (isOwner(userId) || isAdmin()) && resource != null && request.resource.data.id == resource.data.id;
+      allow delete: if (isOwner(userId) || isAdmin()) && resource != null;
+    }
+
+    /**
+     * @description
+     *   Stores global task templates. Only admins can create, update, or delete tasks.
+     *   All authenticated users can read the available tasks.
+     * @path `/tasks/{taskId}`
+     * @allow (create) An admin creating a new task template.
+     * @deny (update) A non-admin user trying to modify a task's point value.
+     * @principle Segregates global configuration (tasks) and restricts its management to administrators.
+     */
+    match /tasks/{taskId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isAdmin();
+      allow update: if isAdmin() && resource != null;
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description
+     *   Tracks specific task instances assigned to a child. A child can manage
+     *   their own tasks (e.g., mark as complete), and admins can review them.
+     * @path `/users/{childId}/childTasks/{childTaskEntryId}`
+     * @allow (update) A child with UID matching `childId` updating their own task status.
+     * @deny (get) A child trying to read another child's task entries.
+     * @principle Path-based ownership ensures a user can only access their own subcollection data.
+     */
+    match /users/{childId}/childTasks/{childTaskEntryId} {
+      allow get: if isOwner(childId) || isAdmin();
+      allow list: if isOwner(childId) || isAdmin();
+      allow create: if (isOwner(childId) || isAdmin()) && request.resource.data.childId == childId;
+      allow update: if (isOwner(childId) || isAdmin()) && resource != null && request.resource.data.childId == resource.data.childId;
+      allow delete: if isAdmin() && resource != null;
+    }
+
+    /**
+     * @description
+     *   An immutable log of all point transactions for a user. Only admins can create
+     *   new entries. The user themselves and admins can read the history.
+     * @path `/users/{userId}/pointsHistory/{pointsHistoryId}`
+     * @allow (get) A user with UID matching `userId` reading an entry in their points history.
+     * @deny (create) A non-admin user trying to give themselves points.
+     * @principle Secures sensitive operations (like awarding points) to trusted admins, creating an auditable log.
+     */
+    match /users/{userId}/pointsHistory/{pointsHistoryId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isOwner(userId) || isAdmin();
+      allow create: if isAdmin() && request.resource.data.userId == userId;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}
