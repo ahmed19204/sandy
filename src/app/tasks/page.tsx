@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, CheckCircle, Circle } from 'lucide-react';
+import { ArrowLeft, CheckCircle, Circle, Loader2 } from 'lucide-react';
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -18,19 +18,40 @@ import { Progress } from '@/components/ui/progress';
 import { mockUser } from '@/lib/mock-data';
 import type { Task } from '@/lib/types';
 import { CrownIcon, SparkleIcon } from '@/components/icons';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useAuth, useCollection, useFirestore, useMemoFirebase, useUser, initiateAnonymousSignIn } from '@/firebase';
 import { collection } from 'firebase/firestore';
 
 const pointsNeededForNextLevel = 200;
 
 export default function TasksPage() {
     const firestore = useFirestore();
-    const tasksCollection = useMemoFirebase(() => collection(firestore, 'tasks'), [firestore]);
+    const auth = useAuth();
+    const { user, isUserLoading } = useUser();
+
+    useEffect(() => {
+        if (!isUserLoading && !user) {
+            initiateAnonymousSignIn(auth);
+        }
+    }, [isUserLoading, user, auth]);
+
+    const tasksCollection = useMemoFirebase(() => {
+        if (!user) return null;
+        return collection(firestore, 'tasks')
+    }, [firestore, user]);
     const { data: tasks, isLoading } = useCollection<Task>(tasksCollection);
     
     const dailyTasks = tasks?.filter(task => task.type === 'daily' && task.isActive) || [];
     const weeklyTasks = tasks?.filter(task => task.type === 'weekly' && task.isActive) || [];
     const progress = (mockUser.totalPoints / pointsNeededForNextLevel) * 100;
+
+    if (isUserLoading || !user) {
+        return (
+            <div className="flex min-h-screen flex-col items-center justify-center bg-secondary">
+                <Loader2 className="h-12 w-12 animate-spin text-primary" />
+                <p className="mt-4 text-muted-foreground">Getting your tasks ready...</p>
+            </div>
+        )
+    }
 
     return (
         <div className="flex flex-col min-h-screen bg-secondary">
@@ -92,7 +113,7 @@ export default function TasksPage() {
                         <CardHeader>
                             <CardTitle>Weekly Goals</CardTitle>
                             <CardDescription>Bigger tasks for the week.</CardDescription>
-                        </CardHeader>
+                        </Header>
                         <CardContent className="space-y-4">
                              {isLoading && <p>Loading weekly tasks...</p>}
                             {!isLoading && weeklyTasks.map(task => (

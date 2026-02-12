@@ -65,7 +65,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth, useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import { addDocumentNonBlocking, deleteDocumentNonBlocking, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { addDocumentNonBlocking, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 
 const taskFormSchema = z.object({
@@ -86,7 +86,10 @@ export default function DashboardPage() {
     const { user, isUserLoading } = useUser();
     const router = useRouter();
 
-    const tasksCollection = useMemoFirebase(() => collection(firestore, 'tasks'), [firestore]);
+    const tasksCollection = useMemoFirebase(() => {
+      if (!user) return null; // Don't query if user is not authenticated
+      return collection(firestore, 'tasks');
+    }, [firestore, user]);
     const { data: tasks, isLoading } = useCollection<Task>(tasksCollection);
     
     const [dialogTask, setDialogTask] = useState<Task | 'new' | null>(null);
@@ -125,6 +128,7 @@ export default function DashboardPage() {
 
 
     const handleFormSubmit = (data: TaskFormData) => {
+        if (!tasksCollection) return;
         if (dialogTask && dialogTask !== 'new') {
             // Editing existing task
             const taskRef = doc(firestore, 'tasks', dialogTask.id);
