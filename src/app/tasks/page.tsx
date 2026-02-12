@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, CheckCircle, Circle } from 'lucide-react';
 
@@ -113,17 +113,19 @@ export default function TasksPage() {
 }
 
 function TaskItem({ task }: { task: Task }) {
-    const [isCompleted, setIsCompleted] = useState(false);
+    const [isCompleted, setIsCompleted] = useState(() => {
+        // This logic runs on both server and client, ensuring a consistent initial state.
+        return parseInt(task.id, 10) % 2 === 0;
+    });
 
-    useEffect(() => {
-        // Make completion deterministic to avoid hydration errors from Math.random()
-        setIsCompleted(parseInt(task.id, 10) % 2 === 0);
-    }, [task.id]);
+    const toggleCompletion = () => {
+        setIsCompleted(!isCompleted);
+    };
 
     return (
         <div className="flex items-center justify-between p-4 rounded-lg bg-background border-2 border-transparent hover:border-primary transition-all duration-300">
             <div className="flex items-center gap-4">
-                <button>
+                <button onClick={toggleCompletion}>
                     {isCompleted ? <CheckCircle className="w-8 h-8 text-green-500" /> : <Circle className="w-8 h-8 text-muted-foreground/50" />}
                 </button>
                 <div>
