@@ -63,7 +63,7 @@ export default function Home() {
         </div>
       </main>
       <footer className="py-4 text-center text-muted-foreground">
-        <p>Made with ❤️ for the best daughter in the world.</p>
+        <p>ahmed hussien</p>
       </footer>
     </div>
   );
