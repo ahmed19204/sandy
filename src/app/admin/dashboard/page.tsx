@@ -4,8 +4,9 @@ import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
-import { Power, PlusCircle, Pencil, Trash2 } from 'lucide-react';
+import { Power, PlusCircle, Pencil, Trash2, Loader2 } from 'lucide-react';
 import { collection, doc } from 'firebase/firestore';
+import { useRouter } from 'next/navigation';
 
 
 import { Button } from '@/components/ui/button';
@@ -63,7 +64,7 @@ import {
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
-import { useAuth, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useAuth, useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
 import { addDocumentNonBlocking, deleteDocumentNonBlocking, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 
@@ -82,6 +83,8 @@ export default function DashboardPage() {
     const { toast } = useToast();
     const auth = useAuth();
     const firestore = useFirestore();
+    const { user, isUserLoading } = useUser();
+    const router = useRouter();
 
     const tasksCollection = useMemoFirebase(() => collection(firestore, 'tasks'), [firestore]);
     const { data: tasks, isLoading } = useCollection<Task>(tasksCollection);
@@ -99,6 +102,12 @@ export default function DashboardPage() {
             type: 'daily',
         },
     });
+
+    useEffect(() => {
+      if (!isUserLoading && !user) {
+        router.push('/admin/login');
+      }
+    }, [user, isUserLoading, router]);
 
     useEffect(() => {
         if (dialogTask === 'new') {
@@ -156,6 +165,15 @@ export default function DashboardPage() {
     const handleLogout = async () => {
       await auth.signOut();
     }
+    
+  if (isUserLoading || !user) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-secondary">
+        <Loader2 className="h-12 w-12 animate-spin text-primary" />
+        <p className="mt-4 text-muted-foreground">Loading...</p>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-secondary p-4">
