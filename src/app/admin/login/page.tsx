@@ -29,10 +29,10 @@ export default function LoginPage() {
   const firestore = useFirestore();
   const router = useRouter();
 
+  // Effect for creating user profile
   useEffect(() => {
     if (user && firestore) {
       const userDocRef = doc(firestore, 'users', user.uid);
-
       getDoc(userDocRef)
         .then((docSnap) => {
           if (!docSnap.exists()) {
@@ -42,20 +42,14 @@ export default function LoginPage() {
               displayName: user.displayName || 'Admin',
               role: 'admin',
             };
-            setDoc(userDocRef, newUserProfile)
-              .then(() => {
-                router.push('/admin/dashboard');
-              })
-              .catch((e) => {
-                const permissionError = new FirestorePermissionError({
-                  path: userDocRef.path,
-                  operation: 'create',
-                  requestResourceData: newUserProfile,
-                });
-                errorEmitter.emit('permission-error', permissionError);
+            setDoc(userDocRef, newUserProfile).catch((e) => {
+              const permissionError = new FirestorePermissionError({
+                path: userDocRef.path,
+                operation: 'create',
+                requestResourceData: newUserProfile,
               });
-          } else {
-            router.push('/admin/dashboard');
+              errorEmitter.emit('permission-error', permissionError);
+            });
           }
         })
         .catch((e) => {
@@ -66,7 +60,14 @@ export default function LoginPage() {
           errorEmitter.emit('permission-error', permissionError);
         });
     }
-  }, [user, router, firestore]);
+  }, [user, firestore]);
+
+  // Effect for redirecting
+  useEffect(() => {
+    if (!isUserLoading && user) {
+      router.push('/admin/dashboard');
+    }
+  }, [user, isUserLoading, router]);
 
   const handleLogin = () => {
     initiateAnonymousSignIn(auth);
@@ -95,7 +96,7 @@ export default function LoginPage() {
         </CardHeader>
         <CardContent className="grid gap-4"></CardContent>
         <CardFooter>
-          <Button className="w-full" onClick={handleLogin}>
+          <Button className="w-full" onClick={handleLogin} suppressHydrationWarning>
             Enter Dashboard
           </Button>
         </CardFooter>

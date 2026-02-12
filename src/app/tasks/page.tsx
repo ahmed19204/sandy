@@ -40,7 +40,11 @@ export default function TasksPage() {
   useEffect(() => {
     if (!isUserLoading && !user) {
       initiateAnonymousSignIn(auth);
-    } else if (user && firestore) {
+    }
+  }, [isUserLoading, user, auth]);
+  
+  useEffect(() => {
+    if (user && firestore) {
       const userDocRef = doc(firestore, 'users', user.uid);
       getDoc(userDocRef)
         .then((docSnap) => {
@@ -69,7 +73,7 @@ export default function TasksPage() {
           errorEmitter.emit('permission-error', permissionError);
         });
     }
-  }, [isUserLoading, user, auth, firestore]);
+  }, [user, firestore]);
 
   const tasksCollection = useMemoFirebase(() => {
     if (!user) return null;
