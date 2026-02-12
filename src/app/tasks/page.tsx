@@ -113,26 +113,12 @@ export default function TasksPage() {
 }
 
 function TaskItem({ task }: { task: Task }) {
-    const [isCompleted, setIsCompleted] = useState<boolean | null>(null);
+    const [isCompleted, setIsCompleted] = useState(false);
 
     useEffect(() => {
-        setIsCompleted(Math.random() > 0.5);
-    }, []);
-
-    if (isCompleted === null) {
-        return (
-            <div className="flex items-center justify-between p-4 rounded-lg bg-background border animate-pulse">
-                <div className="flex items-center gap-4">
-                    <div className="w-8 h-8 rounded-full bg-muted-foreground/20"></div>
-                    <div>
-                        <div className="h-5 w-32 bg-muted-foreground/20 rounded-md"></div>
-                        <div className="h-4 w-48 bg-muted-foreground/20 rounded-md mt-2"></div>
-                    </div>
-                </div>
-                <div className="h-8 w-16 bg-muted-foreground/20 rounded-full"></div>
-            </div>
-        )
-    }
+        // Make completion deterministic to avoid hydration errors from Math.random()
+        setIsCompleted(parseInt(task.id, 10) % 2 === 0);
+    }, [task.id]);
 
     return (
         <div className="flex items-center justify-between p-4 rounded-lg bg-background border-2 border-transparent hover:border-primary transition-all duration-300">
