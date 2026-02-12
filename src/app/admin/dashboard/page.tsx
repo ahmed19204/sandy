@@ -1,5 +1,11 @@
 'use client';
 
+import { useState, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { Power, PlusCircle, Pencil, Trash2 } from 'lucide-react';
+
 import { logout } from '@/lib/actions';
 import { Button } from '@/components/ui/button';
 import {
@@ -9,7 +15,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Power, PlusCircle, Pencil, Trash2 } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -21,8 +26,123 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { mockTasks } from '@/lib/mock-data';
 import { Switch } from '@/components/ui/switch';
+import type { Task } from '@/lib/types';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast';
+import { Textarea } from '@/components/ui/textarea';
+
+
+const taskFormSchema = z.object({
+  title: z.string().min(1, 'Title is required.'),
+  description: z.string().optional(),
+  points: z.coerce.number().min(0, 'Points must be a positive number.'),
+  penaltyPoints: z.coerce.number().min(0, 'Penalty points must be a positive number.'),
+  type: z.enum(['daily', 'weekly']),
+});
+
+type TaskFormData = z.infer<typeof taskFormSchema>;
+
 
 export default function DashboardPage() {
+    const { toast } = useToast();
+    const [tasks, setTasks] = useState<Task[]>(mockTasks);
+    const [dialogTask, setDialogTask] = useState<Task | 'new' | null>(null);
+    const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
+
+    const form = useForm<TaskFormData>({
+        resolver: zodResolver(taskFormSchema),
+        defaultValues: {
+            title: '',
+            description: '',
+            points: 10,
+            penaltyPoints: 0,
+            type: 'daily',
+        },
+    });
+
+    useEffect(() => {
+        if (dialogTask === 'new') {
+            form.reset({
+                title: '',
+                description: '',
+                points: 10,
+                penaltyPoints: 0,
+                type: 'daily',
+            });
+        } else if (dialogTask) {
+            form.reset(dialogTask);
+        }
+    }, [dialogTask, form]);
+
+
+    const handleFormSubmit = (data: TaskFormData) => {
+        if (dialogTask && dialogTask !== 'new') {
+            // Editing existing task
+            const updatedTask: Task = { ...dialogTask, ...data };
+            setTasks(tasks.map(t => (t.id === updatedTask.id ? updatedTask : t)));
+            toast({ title: 'Task Updated', description: `"${data.title}" has been updated.` });
+        } else {
+            // Adding new task
+            const newTask: Task = {
+                id: Date.now().toString(),
+                ...data,
+                description: data.description || '',
+                isActive: true, // New tasks are active by default
+            };
+            setTasks([newTask, ...tasks]);
+            toast({ title: 'Task Added', description: `"${data.title}" has been created.` });
+        }
+        setDialogTask(null);
+    };
+
+    const handleDeleteConfirm = () => {
+        if (taskToDelete) {
+            setTasks(tasks.filter(t => t.id !== taskToDelete.id));
+            toast({ title: 'Task Deleted', description: `"${taskToDelete.title}" has been deleted.`, variant: 'destructive' });
+            setTaskToDelete(null);
+        }
+    };
+    
+    const handleToggleActive = (taskId: string, active: boolean) => {
+        setTasks(tasks.map(t => (t.id === taskId ? { ...t, isActive: active } : t)));
+        const task = tasks.find(t => t.id === taskId);
+        if (task) {
+          toast({ title: 'Task status updated', description: `${task.title} is now ${active ? 'active' : 'inactive'}.` });
+        }
+    };
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-secondary p-4">
       <Card className="w-full max-w-4xl">
@@ -34,7 +154,7 @@ export default function DashboardPage() {
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
-             <Button>
+             <Button onClick={() => setDialogTask('new')}>
                 <PlusCircle className="mr-2 h-4 w-4" />
                 Add New Task
              </Button>
@@ -57,7 +177,7 @@ export default function DashboardPage() {
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {mockTasks.map(task => (
+                    {tasks.map(task => (
                         <TableRow key={task.id}>
                             <TableCell className="font-medium">{task.title}</TableCell>
                             <TableCell>
@@ -67,13 +187,18 @@ export default function DashboardPage() {
                             </TableCell>
                             <TableCell>{task.points}</TableCell>
                             <TableCell>
-                                <Switch checked={task.isActive} id={`active-switch-${task.id}`} aria-label="Toggle task status" disabled />
+                                <Switch 
+                                    checked={task.isActive} 
+                                    onCheckedChange={(checked) => handleToggleActive(task.id, checked)}
+                                    id={`active-switch-${task.id}`} 
+                                    aria-label="Toggle task status" 
+                                />
                             </TableCell>
                             <TableCell className="text-right">
-                                <Button variant="ghost" size="icon" aria-label="Edit task">
+                                <Button variant="ghost" size="icon" aria-label="Edit task" onClick={() => setDialogTask(task)}>
                                     <Pencil className="h-4 w-4" />
                                 </Button>
-                                <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" aria-label="Delete task">
+                                <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" aria-label="Delete task" onClick={() => setTaskToDelete(task)}>
                                     <Trash2 className="h-4 w-4" />
                                 </Button>
                             </TableCell>
@@ -83,6 +208,117 @@ export default function DashboardPage() {
             </Table>
         </CardContent>
       </Card>
+
+      {/* Add/Edit Dialog */}
+      <Dialog open={dialogTask !== null} onOpenChange={(open) => !open && setDialogTask(null)}>
+        <DialogContent className="sm:max-w-[425px]">
+            <DialogHeader>
+                <DialogTitle>{dialogTask === 'new' ? 'Add New Task' : 'Edit Task'}</DialogTitle>
+                <DialogDescription>
+                    {dialogTask === 'new' ? 'Fill in the details for the new task.' : 'Edit the details of the task.'}
+                </DialogDescription>
+            </DialogHeader>
+            <Form {...form}>
+                <form onSubmit={form.handleSubmit(handleFormSubmit)} className="space-y-4 py-4">
+                    <FormField
+                        control={form.control}
+                        name="title"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Title</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="e.g. Make your bed" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="description"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Description</FormLabel>
+                                <FormControl>
+                                    <Textarea placeholder="e.g. Make your bed neatly every morning." {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                    <div className="grid grid-cols-2 gap-4">
+                        <FormField
+                            control={form.control}
+                            name="points"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Points</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="penaltyPoints"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Penalty Points</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                    </div>
+                     <FormField
+                        control={form.control}
+                        name="type"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Type</FormLabel>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <FormControl>
+                                <SelectTrigger>
+                                <SelectValue placeholder="Select a task type" />
+                                </SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                                <SelectItem value="daily">Daily</SelectItem>
+                                <SelectItem value="weekly">Weekly</SelectItem>
+                            </SelectContent>
+                            </Select>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                    <DialogFooter>
+                        <Button type="button" variant="ghost" onClick={() => setDialogTask(null)}>Cancel</Button>
+                        <Button type="submit">Save Changes</Button>
+                    </DialogFooter>
+                </form>
+            </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation Dialog */}
+       <AlertDialog open={taskToDelete !== null} onOpenChange={(open) => !open && setTaskToDelete(null)}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This action cannot be undone. This will permanently delete the task: "{taskToDelete?.title}".
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel onClick={() => setTaskToDelete(null)}>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleDeleteConfirm} className="bg-destructive hover:bg-destructive/90 text-destructive-foreground">Delete</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     </div>
   );
 }
