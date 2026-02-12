@@ -12,20 +12,61 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { CrownIcon } from '@/components/icons';
-import { useUser, useAuth } from '@/firebase';
-import { initiateAnonymousSignIn } from '@/firebase/non-blocking-login';
+import {
+  useUser,
+  useAuth,
+  useFirestore,
+  initiateAnonymousSignIn,
+  errorEmitter,
+  FirestorePermissionError,
+} from '@/firebase';
 import { Loader2 } from 'lucide-react';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 
 export default function LoginPage() {
   const { user, isUserLoading } = useUser();
   const auth = useAuth();
+  const firestore = useFirestore();
   const router = useRouter();
 
   useEffect(() => {
-    if (user) {
-      router.push('/admin/dashboard');
+    if (user && firestore) {
+      const userDocRef = doc(firestore, 'users', user.uid);
+
+      getDoc(userDocRef)
+        .then((docSnap) => {
+          if (!docSnap.exists()) {
+            const newUserProfile = {
+              id: user.uid,
+              email: user.email || `anonymous-${user.uid}@example.com`,
+              displayName: user.displayName || 'Admin',
+              role: 'admin',
+            };
+            setDoc(userDocRef, newUserProfile)
+              .then(() => {
+                router.push('/admin/dashboard');
+              })
+              .catch((e) => {
+                const permissionError = new FirestorePermissionError({
+                  path: userDocRef.path,
+                  operation: 'create',
+                  requestResourceData: newUserProfile,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+              });
+          } else {
+            router.push('/admin/dashboard');
+          }
+        })
+        .catch((e) => {
+          const permissionError = new FirestorePermissionError({
+            path: userDocRef.path,
+            operation: 'get',
+          });
+          errorEmitter.emit('permission-error', permissionError);
+        });
     }
-  }, [user, router]);
+  }, [user, router, firestore]);
 
   const handleLogin = () => {
     initiateAnonymousSignIn(auth);
