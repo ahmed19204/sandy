@@ -5,8 +5,9 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Power, PlusCircle, Pencil, Trash2 } from 'lucide-react';
+import { collection, doc } from 'firebase/firestore';
 
-import { logout } from '@/lib/actions';
+
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -24,7 +25,6 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { mockTasks } from '@/lib/mock-data';
 import { Switch } from '@/components/ui/switch';
 import type { Task } from '@/lib/types';
 import {
@@ -63,6 +63,8 @@ import {
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Textarea } from '@/components/ui/textarea';
+import { useAuth, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { addDocumentNonBlocking, deleteDocumentNonBlocking, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 
 const taskFormSchema = z.object({
@@ -78,7 +80,12 @@ type TaskFormData = z.infer<typeof taskFormSchema>;
 
 export default function DashboardPage() {
     const { toast } = useToast();
-    const [tasks, setTasks] = useState<Task[]>(mockTasks);
+    const auth = useAuth();
+    const firestore = useFirestore();
+
+    const tasksCollection = useMemoFirebase(() => collection(firestore, 'tasks'), [firestore]);
+    const { data: tasks, isLoading } = useCollection<Task>(tasksCollection);
+    
     const [dialogTask, setDialogTask] = useState<Task | 'new' | null>(null);
     const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
 
@@ -111,18 +118,18 @@ export default function DashboardPage() {
     const handleFormSubmit = (data: TaskFormData) => {
         if (dialogTask && dialogTask !== 'new') {
             // Editing existing task
-            const updatedTask: Task = { ...dialogTask, ...data };
-            setTasks(tasks.map(t => (t.id === updatedTask.id ? updatedTask : t)));
+            const taskRef = doc(firestore, 'tasks', dialogTask.id);
+            const updatedTask = { ...data };
+            updateDocumentNonBlocking(taskRef, updatedTask);
             toast({ title: 'Task Updated', description: `"${data.title}" has been updated.` });
         } else {
             // Adding new task
-            const newTask: Task = {
-                id: Date.now().toString(),
+            const newTask = {
                 ...data,
                 description: data.description || '',
                 isActive: true, // New tasks are active by default
             };
-            setTasks([newTask, ...tasks]);
+            addDocumentNonBlocking(tasksCollection, newTask);
             toast({ title: 'Task Added', description: `"${data.title}" has been created.` });
         }
         setDialogTask(null);
@@ -130,19 +137,25 @@ export default function DashboardPage() {
 
     const handleDeleteConfirm = () => {
         if (taskToDelete) {
-            setTasks(tasks.filter(t => t.id !== taskToDelete.id));
+            const taskRef = doc(firestore, 'tasks', taskToDelete.id);
+            deleteDocumentNonBlocking(taskRef);
             toast({ title: 'Task Deleted', description: `"${taskToDelete.title}" has been deleted.`, variant: 'destructive' });
             setTaskToDelete(null);
         }
     };
     
     const handleToggleActive = (taskId: string, active: boolean) => {
-        setTasks(tasks.map(t => (t.id === taskId ? { ...t, isActive: active } : t)));
-        const task = tasks.find(t => t.id === taskId);
+        const taskRef = doc(firestore, 'tasks', taskId);
+        updateDocumentNonBlocking(taskRef, { isActive: active });
+        const task = tasks?.find(t => t.id === taskId);
         if (task) {
           toast({ title: 'Task status updated', description: `${task.title} is now ${active ? 'active' : 'inactive'}.` });
         }
     };
+
+    const handleLogout = async () => {
+      await auth.signOut();
+    }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-secondary p-4">
@@ -159,11 +172,9 @@ export default function DashboardPage() {
                 <PlusCircle className="mr-2 h-4 w-4" />
                 Add New Task
              </Button>
-             <form action={logout}>
-                <Button variant="outline" type="submit">
-                  <Power className="mr-2 h-4 w-4" /> Logout
-                </Button>
-              </form>
+             <Button variant="outline" onClick={handleLogout}>
+                <Power className="mr-2 h-4 w-4" /> Logout
+             </Button>
           </div>
         </CardHeader>
         <CardContent>
@@ -178,7 +189,8 @@ export default function DashboardPage() {
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {tasks.map(task => (
+                    {isLoading && <TableRow><TableCell colSpan={5} className="text-center">Loading tasks...</TableCell></TableRow>}
+                    {!isLoading && tasks?.map(task => (
                         <TableRow key={task.id}>
                             <TableCell className="font-medium">{task.title}</TableCell>
                             <TableCell>

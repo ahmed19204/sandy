@@ -15,15 +15,21 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { mockTasks, mockUser } from '@/lib/mock-data';
+import { mockUser } from '@/lib/mock-data';
 import type { Task } from '@/lib/types';
 import { CrownIcon, SparkleIcon } from '@/components/icons';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
 
 const pointsNeededForNextLevel = 200;
 
 export default function TasksPage() {
-    const dailyTasks = mockTasks.filter(task => task.type === 'daily' && task.isActive);
-    const weeklyTasks = mockTasks.filter(task => task.type === 'weekly' && task.isActive);
+    const firestore = useFirestore();
+    const tasksCollection = useMemoFirebase(() => collection(firestore, 'tasks'), [firestore]);
+    const { data: tasks, isLoading } = useCollection<Task>(tasksCollection);
+    
+    const dailyTasks = tasks?.filter(task => task.type === 'daily' && task.isActive) || [];
+    const weeklyTasks = tasks?.filter(task => task.type === 'weekly' && task.isActive) || [];
     const progress = (mockUser.totalPoints / pointsNeededForNextLevel) * 100;
 
     return (
@@ -76,7 +82,8 @@ export default function TasksPage() {
                             <CardDescription>Tasks to complete every day.</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            {dailyTasks.map(task => (
+                            {isLoading && <p>Loading daily tasks...</p>}
+                            {!isLoading && dailyTasks.map(task => (
                                 <TaskItem key={task.id} task={task} />
                             ))}
                         </CardContent>
@@ -87,7 +94,8 @@ export default function TasksPage() {
                             <CardDescription>Bigger tasks for the week.</CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            {weeklyTasks.map(task => (
+                             {isLoading && <p>Loading weekly tasks...</p>}
+                            {!isLoading && weeklyTasks.map(task => (
                                 <TaskItem key={task.id} task={task} />
                             ))}
                         </CardContent>
@@ -99,10 +107,7 @@ export default function TasksPage() {
 }
 
 function TaskItem({ task }: { task: Task }) {
-    const [isCompleted, setIsCompleted] = useState(() => {
-        // This logic runs on both server and client, ensuring a consistent initial state.
-        return parseInt(task.id, 10) % 2 === 0;
-    });
+    const [isCompleted, setIsCompleted] = useState(false);
 
     const toggleCompletion = () => {
         setIsCompleted(!isCompleted);

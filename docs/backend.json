@@ -4,42 +4,34 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "User",
       "type": "object",
-      "description": "Represents an application user, either an administrator (mother) or a child (Sandy). Does not store sensitive authentication details like passwords, which are handled by an external authentication system.",
+      "description": "Represents an application user.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the User entity."
+          "description": "Unique identifier for the User entity, typically the Firebase Auth UID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User's email address."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User's display name."
         },
         "role": {
           "type": "string",
-          "description": "The role of the user within the application, either 'admin' or 'child'.",
-          "items": {
-            "type": "string"
-          }
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the user record was created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp when the user record was last updated.",
-          "format": "date-time"
+          "description": "The role of the user, e.g., 'admin' or 'child'.",
+          "enum": ["admin", "child"]
         }
       },
-      "required": [
-        "id",
-        "role",
-        "createdAt",
-        "updatedAt"
-      ]
+      "required": ["id", "email", "role"]
     },
     "Task": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Task",
       "type": "object",
-      "description": "Defines a task that can be assigned to the child, including its reward points and type.",
+      "description": "Defines a task that can be assigned.",
       "properties": {
         "id": {
           "type": "string",
@@ -55,167 +47,27 @@
         },
         "points": {
           "type": "number",
-          "description": "The number of points awarded upon successful completion and approval of the task."
+          "description": "Points awarded for completing the task."
         },
         "penaltyPoints": {
           "type": "number",
-          "description": "The number of points deducted if the task is not completed or rejected by the admin."
+          "description": "Points deducted if the task is not completed."
         },
         "type": {
           "type": "string",
-          "description": "The frequency type of the task, either 'daily' or 'weekly'.",
-          "items": {
-            "type": "string"
-          }
+          "enum": ["daily", "weekly"],
+          "description": "The frequency of the task."
         },
         "isActive": {
           "type": "boolean",
-          "description": "A boolean indicating whether the task is currently active and assignable."
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the task record was created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp when the task record was last updated.",
-          "format": "date-time"
+          "description": "Whether the task is currently active."
         }
       },
-      "required": [
-        "id",
-        "title",
-        "description",
-        "points",
-        "penaltyPoints",
-        "type",
-        "isActive",
-        "createdAt",
-        "updatedAt"
-      ]
-    },
-    "ChildTaskEntry": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "ChildTaskEntry",
-      "type": "object",
-      "description": "Records a specific instance of a task assigned to the child for a particular day, tracking its status and admin approval.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the ChildTaskEntry entity."
-        },
-        "taskId": {
-          "type": "string",
-          "description": "Reference to the Task entity that this entry is an instance of. (Relationship: Task 1:N ChildTaskEntry)"
-        },
-        "childId": {
-          "type": "string",
-          "description": "Reference to the User entity (child role) this task instance is assigned to. (Relationship: User 1:N ChildTaskEntry)"
-        },
-        "date": {
-          "type": "string",
-          "description": "The specific date for which this task instance is scheduled or performed.",
-          "format": "date"
-        },
-        "status": {
-          "type": "string",
-          "description": "The current status of the task instance, e.g., 'pending', 'completed', 'approved', 'rejected'.",
-          "items": {
-            "type": "string"
-          }
-        },
-        "approvedByAdmin": {
-          "type": "boolean",
-          "description": "Boolean indicating whether the admin has reviewed and approved this task instance."
-        },
-        "completionTimestamp": {
-          "type": "string",
-          "description": "Timestamp when the child marked the task as completed.",
-          "format": "date-time"
-        },
-        "adminReviewTimestamp": {
-          "type": "string",
-          "description": "Timestamp when the admin reviewed (approved or rejected) this task instance.",
-          "format": "date-time"
-        },
-        "pointsEarned": {
-          "type": "number",
-          "description": "The actual points earned or penalized for this specific task instance, reflecting its completion status."
-        },
-        "adminNotes": {
-          "type": "string",
-          "description": "Optional notes from the admin regarding the task review."
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the child task entry was created (usually when daily tasks are generated).",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp when the child task entry was last updated.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "taskId",
-        "childId",
-        "date",
-        "status",
-        "approvedByAdmin",
-        "pointsEarned",
-        "createdAt",
-        "updatedAt"
-      ]
-    },
-    "PointsHistory": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "PointsHistory",
-      "type": "object",
-      "description": "Records every change in the child's total points, including the amount, reason, and timestamp.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the PointsHistory entity."
-        },
-        "userId": {
-          "type": "string",
-          "description": "Reference to the User entity (child role) whose points changed. (Relationship: User 1:N PointsHistory)"
-        },
-        "changeAmount": {
-          "type": "number",
-          "description": "The positive or negative amount of points added or deducted."
-        },
-        "reason": {
-          "type": "string",
-          "description": "A description of why the points changed (e.g., 'Task Completion', 'Admin Adjustment', 'Penalty')."
-        },
-        "timestamp": {
-          "type": "string",
-          "description": "Timestamp when the points change occurred.",
-          "format": "date-time"
-        },
-        "sourceEntityId": {
-          "type": "string",
-          "description": "Optional reference to the entity that triggered the points change (e.g., ChildTaskEntry ID for task completion/penalty)."
-        }
-      },
-      "required": [
-        "id",
-        "userId",
-        "changeAmount",
-        "reason",
-        "timestamp"
-      ]
+      "required": ["id", "title", "points", "type", "isActive"]
     }
   },
   "auth": {
-    "providers": [
-      "password",
-      "anonymous"
-    ]
+    "providers": ["anonymous"]
   },
   "firestore": {
     "structure": [
@@ -223,75 +75,18 @@
         "path": "/users/{userId}",
         "definition": {
           "entityName": "User",
-          "schema": {
-            "$ref": "#/backend/entities/User"
-          },
-          "description": "Stores user profiles, including their unique ID and role (admin or child). The 'id' field corresponds to the Firebase Authentication UID. Authorization rules will use the 'role' field stored here. The password field mentioned in the schema is handled by Firebase Auth, not stored in this Firestore document.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user, corresponding to Firebase Authentication UID."
-            }
-          ]
+          "schema": { "$ref": "#/entities/User" },
+          "description": "Stores user profiles."
         }
       },
       {
         "path": "/tasks/{taskId}",
         "definition": {
           "entityName": "Task",
-          "schema": {
-            "$ref": "#/backend/entities/Task"
-          },
-          "description": "Stores general task templates managed by the admin. Only users with the 'admin' role can create, modify, or delete these tasks. Children can implicitly view active tasks through their assigned ChildTaskEntries.",
-          "params": [
-            {
-              "name": "taskId",
-              "description": "The unique identifier for a task template."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/users/{childId}/childTasks/{childTaskEntryId}",
-        "definition": {
-          "entityName": "ChildTaskEntry",
-          "schema": {
-            "$ref": "#/backend/entities/ChildTaskEntry"
-          },
-          "description": "Records specific instances of tasks assigned to a child for a given day. This subcollection is deeply nested under the respective child's user profile to enforce strong ownership. Includes denormalized 'childId' for authorization independence and efficient rule processing, allowing children to only access their own task entries.",
-          "params": [
-            {
-              "name": "childId",
-              "description": "The unique identifier of the child user to whom this task entry belongs."
-            },
-            {
-              "name": "childTaskEntryId",
-              "description": "The unique identifier for a specific child task instance."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/users/{userId}/pointsHistory/{pointsHistoryId}",
-        "definition": {
-          "entityName": "PointsHistory",
-          "schema": {
-            "$ref": "#/backend/entities/PointsHistory"
-          },
-          "description": "Tracks every change in a user's (typically a child's) points, including the amount, reason, and timestamp. This subcollection is nested under the user's profile to facilitate path-based ownership and ensure that users can only view their own points history. Includes denormalized 'userId' for authorization independence.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier of the user whose points history is being recorded."
-            },
-            {
-              "name": "pointsHistoryId",
-              "description": "The unique identifier for a specific points change record."
-            }
-          ]
+          "schema": { "$ref": "#/entities/Task" },
+          "description": "Stores all available tasks that can be assigned."
         }
       }
-    ],
-    "reasoning": "The recommended Firestore data structure adheres strictly to the core design principles to ensure security, scalability, and debuggability, especially focusing on Authorization Independence and supporting Query-Ability Patterns (QAPs).\n\n1.  **Authorization Independence (CRITICAL):** This is achieved primarily through path-based ownership and strategic denormalization. For user-specific data like `ChildTaskEntry` and `PointsHistory`, the `childId` (or `userId`) is a direct part of the document's path (`/users/{childId}/childTasks/{childTaskEntryId}` and `/users/{userId}/pointsHistory/{pointsHistoryId}`). This allows Firebase Security Rules to directly compare `request.auth.uid` with the `{childId}` or `{userId}` wildcard from the path without needing to perform a `get()` call to a parent document. Additionally, these documents explicitly include `childId` or `userId` as a field within the document itself (e.g., `ChildTaskEntry.childId`, `PointsHistory.userId`), reinforcing ownership and enabling direct data validation within rules. The `role` of the requesting user (admin or child) is determined by a single `get()` to their *own* user profile (`/users/{request.auth.uid}`), not a dependent `get()` on the target document's parent or external document. This eliminates complex hierarchical `get()` operations, making rules atomic, easier to write, and debug.\n\n2.  **Clarity of Intent (Debuggability):** The chosen paths are highly semantic. `/users/{userId}` clearly defines a user profile, `/tasks/{taskId}` for global task templates, and `/users/{childId}/childTasks/{childTaskEntryId}` explicitly places task entries under their respective child, making ownership and access patterns immediately clear from the path itself. Wildcard names like `{userId}` and `{taskId}` are descriptive.\n\n3.  **DBAC (No Custom Claims):** User roles (`admin`, `child`) are stored within the `User` documents in Firestore (`/users/{uid}`). Security rules will fetch the requesting user's role directly from their profile (`get(/users/$(request.auth.uid)).data.role`), providing robust database-backed access control without relying on custom claims or complex database queries.\n\n4.  **QAPs (Rules are not Filters):** The structure heavily utilizes **Structural Segregation** to ensure `list` operations are secure and efficient. Each collection has a homogeneous security posture:\n    *   `/users/{userId}`: Stores user profiles. Admin can manage all, users can manage their own. No `list` operations expose unauthorized data.\n    *   `/tasks/{taskId}`: Stores global task templates. Only admins can create/update/delete. All users might be able to read these, but children interact via their `ChildTaskEntry` instances.\n    *   `/users/{childId}/childTasks/{childTaskEntryId}`: This subcollection ensures that a child can only `list` *their own* tasks by matching `request.auth.uid` to `childId` in the path. An admin can list any child's tasks by specifying the `childId` wildcard. This prevents unauthorized `list` access.\n    *   `/users/{userId}/pointsHistory/{pointsHistoryId}`: Similarly, a user (child or admin) can `list` only *their own* points history, or an admin can list any user's history, without requiring rules to filter results after retrieval.\n\nThis structure prioritizes security by design, simplifies rule creation, and ensures that the application can scale effectively by minimizing expensive and complex `get()` calls in security rules, while also supporting clear data access patterns required by the application's features."
+    ]
   }
 }
