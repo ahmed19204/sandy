@@ -113,7 +113,7 @@ export default function TasksPage() {
                         <CardHeader>
                             <CardTitle>Weekly Goals</CardTitle>
                             <CardDescription>Bigger tasks for the week.</CardDescription>
-                        </Header>
+                        </CardHeader>
                         <CardContent className="space-y-4">
                              {isLoading && <p>Loading weekly tasks...</p>}
                             {!isLoading && weeklyTasks.map(task => (
